@@ -3,6 +3,8 @@ const { createServer } = require("http");
 const { Server } = require("socket.io");
 const cors = require("cors");
 const { randomUUID } = require("crypto");
+const path = require("path");
+const fs = require("fs");
 
 const app = express();
 const httpServer = createServer(app);
@@ -83,6 +85,16 @@ let boardState = {
     },
   ],
 };
+
+// ─── Static file serving (production build) ──────────────────────────────────
+const distPath = path.join(__dirname, "../frontend/dist");
+const indexHtml = fs.existsSync(path.join(distPath, "index.html"))
+  ? fs.readFileSync(path.join(distPath, "index.html"))
+  : null;
+
+if (indexHtml) {
+  app.use(express.static(distPath));
+}
 
 // ─── REST endpoint for health check ──────────────────────────────────────────
 app.get("/api/health", (_req, res) => {
@@ -203,8 +215,15 @@ io.on("connection", (socket) => {
   });
 });
 
+// ─── SPA fallback ─────────────────────────────────────────────────────────────
+if (indexHtml) {
+  app.get(/^(?!\/api\/).*/, (_req, res) => {
+    res.type("html").send(indexHtml);
+  });
+}
+
 // ─── Start server ─────────────────────────────────────────────────────────────
 const PORT = process.env.PORT || 3001;
-httpServer.listen(PORT, () => {
-  console.log(`Kanban backend listening on http://localhost:${PORT}`);
+httpServer.listen(PORT, "0.0.0.0", () => {
+  console.log(`Kanban backend listening on http://0.0.0.0:${PORT}`);
 });
